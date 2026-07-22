@@ -69,7 +69,7 @@ app.get('/api/youtube/search', async (req, res) => {
 /**
  * Redirigir cualquier otra ruta no capturada al index.html del frontend (SPA routing)
  */
-app.get('*', (req, res) => {
+app.get(/(.*)/, (req, res) => {
   res.sendFile(path.join(__dirname, 'dist', 'index.html'));
 });
 
