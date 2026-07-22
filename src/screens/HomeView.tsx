@@ -1,0 +1,184 @@
+import React, { useState } from 'react';
+import { Disc3, Radio, Users, Sparkles, ArrowRight, User } from 'lucide-react';
+import { generateRoomCode, createRoom, checkRoomExists } from '../services/firebase';
+
+interface HomeViewProps {
+  onStartSession: (roomCode: string, role: 'host' | 'guest', userName: string) => void;
+}
+
+export const HomeView: React.FC<HomeViewProps> = ({ onStartSession }) => {
+  const [joinCode, setJoinCode] = useState('');
+  const [guestName, setGuestName] = useState('');
+  const [loadingHost, setLoadingHost] = useState(false);
+  const [loadingGuest, setLoadingGuest] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const handleCreateRoom = async () => {
+    setLoadingHost(true);
+    setErrorMsg(null);
+    try {
+      const newCode = generateRoomCode();
+      await createRoom(newCode);
+      onStartSession(newCode, 'host', 'Anfitrión');
+    } catch (err) {
+      console.error('Error al crear sala:', err);
+      setErrorMsg('Ocurrió un error al crear la sala. Inténtalo de nuevo.');
+    } finally {
+      setLoadingHost(false);
+    }
+  };
+
+  const handleJoinRoom = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanCode = joinCode.trim().toUpperCase();
+    if (cleanCode.length !== 4) {
+      setErrorMsg('El código debe tener exactamente 4 caracteres.');
+      return;
+    }
+
+    const finalName = guestName.trim() || 'Invitado';
+
+    setLoadingGuest(true);
+    setErrorMsg(null);
+    try {
+      const exists = await checkRoomExists(cleanCode);
+      if (exists) {
+        onStartSession(cleanCode, 'guest', finalName);
+      } else {
+        setErrorMsg(`La sala "${cleanCode}" no fue encontrada. Revisa el código.`);
+      }
+    } catch (err) {
+      console.error('Error al unirse a sala:', err);
+      onStartSession(cleanCode, 'guest', finalName);
+    } finally {
+      setLoadingGuest(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col items-center justify-center p-4 relative overflow-hidden font-sans">
+      {/* Background Decorative Glows */}
+      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-purple-600/20 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute bottom-1/4 left-1/3 w-80 h-80 bg-pink-600/15 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-1/3 right-1/4 w-72 h-72 bg-cyan-600/15 rounded-full blur-3xl pointer-events-none" />
+
+      <main className="w-full max-w-md z-10 space-y-8">
+        {/* App Header / Logo */}
+        <div className="text-center space-y-3">
+          <div className="inline-flex items-center justify-center p-4 bg-slate-900/80 border border-purple-500/30 rounded-2xl shadow-xl shadow-purple-900/20 backdrop-blur-md mb-2 group">
+            <Disc3 className="w-12 h-12 text-purple-400 animate-spin-slow group-hover:text-pink-400 transition-colors" />
+          </div>
+          <h1 className="text-4xl font-extrabold tracking-tight bg-gradient-to-r from-purple-400 via-pink-400 to-cyan-400 bg-clip-text text-transparent">
+            Rockola Team
+          </h1>
+          <p className="text-slate-400 text-sm max-w-xs mx-auto">
+            Música colaborativa en tiempo real. Crea tu sala o únete para armar la playlist perfecta.
+          </p>
+        </div>
+
+        {/* Error Notification */}
+        {errorMsg && (
+          <div className="bg-red-500/10 border border-red-500/30 text-red-300 text-sm p-3 rounded-xl text-center">
+            {errorMsg}
+          </div>
+        )}
+
+        {/* Action Cards Container */}
+        <div className="space-y-4">
+          {/* Card 1: Crear Sala (Host) */}
+          <div className="bg-slate-900/70 border border-slate-800 hover:border-purple-500/40 rounded-2xl p-6 transition-all duration-300 backdrop-blur-md shadow-lg">
+            <div className="flex items-center space-x-3 mb-4">
+              <div className="p-2.5 bg-purple-500/10 text-purple-400 rounded-xl">
+                <Radio className="w-6 h-6" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-slate-100">Crear una Sala</h2>
+                <p className="text-xs text-slate-400">Sé el Anfitrión y reproduce el audio en tu pantalla</p>
+              </div>
+            </div>
+
+            <button
+              onClick={handleCreateRoom}
+              disabled={loadingHost}
+              className="w-full py-3.5 px-4 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 active:scale-[0.99] text-white font-medium rounded-xl shadow-lg shadow-purple-600/25 flex items-center justify-center space-x-2 transition-all disabled:opacity-50 cursor-pointer"
+            >
+              {loadingHost ? (
+                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <>
+                  <Sparkles className="w-4 h-4" />
+                  <span>Crear Sala como Anfitrión</span>
+                </>
+              )}
+            </button>
+          </div>
+
+          {/* Card 2: Unirse a Sala (Guest) */}
+          <div className="bg-slate-900/70 border border-slate-800 hover:border-cyan-500/40 rounded-2xl p-6 transition-all duration-300 backdrop-blur-md shadow-lg space-y-4">
+            <div className="flex items-center space-x-3">
+              <div className="p-2.5 bg-cyan-500/10 text-cyan-400 rounded-xl">
+                <Users className="w-6 h-6" />
+              </div>
+              <div>
+                <h2 className="text-lg font-semibold text-slate-100">Unirse a una Sala</h2>
+                <p className="text-xs text-slate-400">Ingresa como Invitado para sugerir canciones</p>
+              </div>
+            </div>
+
+            <form onSubmit={handleJoinRoom} className="space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 mb-1">
+                  Tu Nombre o Apodo
+                </label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={guestName}
+                    onChange={(e) => setGuestName(e.target.value)}
+                    placeholder="Ej. Dj Carlos"
+                    className="w-full bg-slate-950/80 border border-slate-700 focus:border-cyan-400 text-slate-100 placeholder-slate-500 text-sm py-2.5 pl-9 pr-4 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500/20 transition-all"
+                  />
+                  <User className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-400 mb-1">
+                  Código de Sala (4 caracteres)
+                </label>
+                <input
+                  type="text"
+                  maxLength={4}
+                  value={joinCode}
+                  onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                  placeholder="Ej: A7X9"
+                  className="w-full bg-slate-950/80 border border-slate-700 focus:border-cyan-400 text-slate-100 placeholder-slate-500 text-center font-mono tracking-widest text-lg py-2.5 px-4 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500/20 transition-all uppercase"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={loadingGuest || joinCode.trim().length !== 4}
+                className="w-full py-3.5 px-4 bg-slate-800 hover:bg-slate-700 active:scale-[0.99] text-cyan-300 font-medium rounded-xl border border-cyan-500/30 flex items-center justify-center space-x-2 transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              >
+                {loadingGuest ? (
+                  <div className="w-5 h-5 border-2 border-cyan-300 border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <>
+                    <span>Entrar a la Sala</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+            </form>
+          </div>
+        </div>
+
+        {/* Footer info */}
+        <footer className="text-center text-xs text-slate-500">
+          Rockola Team &bull; Sincronización en vivo con Firebase RTDB
+        </footer>
+      </main>
+    </div>
+  );
+};
