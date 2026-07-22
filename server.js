@@ -1,12 +1,20 @@
 import express from 'express';
 import cors from 'cors';
 import { Innertube } from 'youtubei.js';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 3001;
 
 app.use(cors());
 app.use(express.json());
+
+// Servir archivos estáticos del frontend compilado en la carpeta 'dist'
+app.use(express.static(path.join(__dirname, 'dist')));
 
 let innertube = null;
 
@@ -58,6 +66,14 @@ app.get('/api/youtube/search', async (req, res) => {
   }
 });
 
+/**
+ * Redirigir cualquier otra ruta no capturada al index.html del frontend (SPA routing)
+ */
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+});
+
 app.listen(PORT, () => {
   console.log(`[Rockola Backend] Servidor de InnerTube escuchando en http://localhost:${PORT}`);
 });
+
