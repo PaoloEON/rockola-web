@@ -13,9 +13,13 @@ export interface Song {
   orden?: number;
 }
 
+export type RoomTipo = 'tradicional' | 'sincronizada';
+
 export interface Room {
   code: string;
   createdAt: number;
   status: 'active' | 'closed';
+  tipoSala?: RoomTipo;
   songs?: Record<string, Song>;
 }
+

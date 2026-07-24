@@ -11,7 +11,7 @@ import {
   onValue
 } from 'firebase/database';
 import type { Unsubscribe } from 'firebase/database';
-import type { Song, SongEstado } from '../types';
+import type { Song, SongEstado, Room, RoomTipo } from '../types';
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -40,15 +40,16 @@ export function generateRoomCode(): string {
 }
 
 /**
- * Crea una nueva sala en Firebase Realtime Database
+ * Crea una nueva sala en Firebase Realtime Database con su tipo de sala ('tradicional' | 'sincronizada')
  */
-export async function createRoom(code: string): Promise<string> {
+export async function createRoom(code: string, tipoSala: RoomTipo = 'tradicional'): Promise<string> {
   const formattedCode = code.toUpperCase();
   const roomRef = ref(db, `rooms/${formattedCode}`);
   await set(roomRef, {
     code: formattedCode,
     createdAt: Date.now(),
     status: 'active',
+    tipoSala: tipoSala,
     songs: {}
   });
   return formattedCode;
@@ -62,6 +63,37 @@ export async function checkRoomExists(code: string): Promise<boolean> {
   const roomRef = ref(db, `rooms/${formattedCode}`);
   const snapshot = await get(roomRef);
   return snapshot.exists();
+}
+
+/**
+ * Obtiene los detalles de una sala desde Firebase Realtime Database
+ */
+export async function getRoomInfo(code: string): Promise<Room | null> {
+  const formattedCode = code.toUpperCase();
+  const roomRef = ref(db, `rooms/${formattedCode}`);
+  const snapshot = await get(roomRef);
+  if (snapshot.exists()) {
+    return snapshot.val() as Room;
+  }
+  return null;
+}
+
+/**
+ * Suscribe un callback a la información general de la sala en tiempo real
+ */
+export function subscribeToRoom(
+  roomCode: string,
+  callback: (room: Room | null) => void
+): Unsubscribe {
+  const formattedCode = roomCode.toUpperCase();
+  const roomRef = ref(db, `rooms/${formattedCode}`);
+  return onValue(roomRef, (snapshot) => {
+    if (snapshot.exists()) {
+      callback(snapshot.val() as Room);
+    } else {
+      callback(null);
+    }
+  });
 }
 
 /**

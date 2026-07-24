@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Disc3, Radio, Users, Sparkles, ArrowRight, User } from 'lucide-react';
+import { Disc3, Radio, Users, Sparkles, ArrowRight, User, Wifi } from 'lucide-react';
 import { generateRoomCode, createRoom, checkRoomExists } from '../services/firebase';
+import type { RoomTipo } from '../types';
 
 interface HomeViewProps {
   onStartSession: (roomCode: string, role: 'host' | 'guest', userName: string) => void;
@@ -9,6 +10,7 @@ interface HomeViewProps {
 export const HomeView: React.FC<HomeViewProps> = ({ onStartSession }) => {
   const [joinCode, setJoinCode] = useState('');
   const [guestName, setGuestName] = useState('');
+  const [selectedTipo, setSelectedTipo] = useState<RoomTipo>('tradicional');
   const [loadingHost, setLoadingHost] = useState(false);
   const [loadingGuest, setLoadingGuest] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -18,7 +20,7 @@ export const HomeView: React.FC<HomeViewProps> = ({ onStartSession }) => {
     setErrorMsg(null);
     try {
       const newCode = generateRoomCode();
-      await createRoom(newCode);
+      await createRoom(newCode, selectedTipo);
       onStartSession(newCode, 'host', 'Anfitrión');
     } catch (err) {
       console.error('Error al crear sala:', err);
@@ -86,14 +88,69 @@ export const HomeView: React.FC<HomeViewProps> = ({ onStartSession }) => {
         {/* Action Cards Container */}
         <div className="space-y-4 w-full">
           {/* Card 1: Crear Sala (Host) */}
-          <div className="bg-slate-900/70 border border-slate-800 hover:border-purple-500/40 rounded-2xl p-4 sm:p-6 transition-all duration-300 backdrop-blur-md shadow-lg w-full">
-            <div className="flex items-center space-x-3 mb-4">
+          <div className="bg-slate-900/70 border border-slate-800 hover:border-purple-500/40 rounded-2xl p-4 sm:p-6 transition-all duration-300 backdrop-blur-md shadow-lg w-full space-y-4">
+            <div className="flex items-center space-x-3">
               <div className="p-2.5 bg-purple-500/10 text-purple-400 rounded-xl shrink-0">
                 <Radio className="w-5 h-5 sm:w-6 sm:h-6" />
               </div>
               <div className="min-w-0 flex-1">
                 <h2 className="text-base sm:text-lg font-semibold text-slate-100 truncate">Crear una Sala</h2>
-                <p className="text-xs text-slate-400 leading-snug">Sé el Anfitrión y reproduce el audio en tu pantalla</p>
+                <p className="text-xs text-slate-400 leading-snug">Sé el Anfitrión y define el tipo de sala</p>
+              </div>
+            </div>
+
+            {/* Room Type Selector Cards */}
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-slate-400">
+                Tipo de Sala:
+              </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedTipo('tradicional')}
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                    selectedTipo === 'tradicional'
+                      ? 'bg-purple-950/60 border-purple-500 text-white shadow-md shadow-purple-950/50'
+                      : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-1.5">
+                    <div className="flex items-center space-x-1.5 font-bold text-xs">
+                      <Radio className={`w-4 h-4 ${selectedTipo === 'tradicional' ? 'text-purple-400' : 'text-slate-500'}`} />
+                      <span>Tradicional</span>
+                    </div>
+                    {selectedTipo === 'tradicional' && (
+                      <span className="w-2 h-2 rounded-full bg-purple-400 shadow-sm shadow-purple-400" />
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-400 leading-snug">
+                    Solo el anfitrión reproduce audio en vivo.
+                  </p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedTipo('sincronizada')}
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                    selectedTipo === 'sincronizada'
+                      ? 'bg-purple-950/60 border-purple-500 text-white shadow-md shadow-purple-950/50'
+                      : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-300'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-1.5">
+                    <div className="flex items-center space-x-1.5 font-bold text-xs">
+                      <Wifi className={`w-4 h-4 ${selectedTipo === 'sincronizada' ? 'text-pink-400' : 'text-slate-500'}`} />
+                      <span>Sincronizada</span>
+                    </div>
+                    {selectedTipo === 'sincronizada' && (
+                      <span className="w-2 h-2 rounded-full bg-pink-400 shadow-sm shadow-pink-400" />
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-400 leading-snug">
+                    Audio sincronizado en tiempo real para todos.
+                  </p>
+                </button>
               </div>
             </div>
 

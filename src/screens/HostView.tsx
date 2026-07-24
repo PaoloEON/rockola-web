@@ -21,9 +21,10 @@ import {
   SkipBack,
   RotateCcw
 } from 'lucide-react';
-import type { Song } from '../types';
+import type { Song, RoomTipo } from '../types';
 import {
   subscribeToQueue,
+  subscribeToRoom,
   updateSongStatus,
   removeSongFromQueue,
   updateSongPriority,
@@ -38,17 +39,26 @@ interface HostViewProps {
 
 export const HostView: React.FC<HostViewProps> = ({ roomCode, onLeaveRoom }) => {
   const [songs, setSongs] = useState<Song[]>([]);
+  const [tipoSala, setTipoSala] = useState<RoomTipo>('tradicional');
   const [copied, setCopied] = useState(false);
   const [player, setPlayer] = useState<YouTubePlayer | null>(null);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isVideoMode, setIsVideoMode] = useState(true);
 
-  // Escuchar la cola de la sala en tiempo real
+  // Escuchar la sala y cola de canciones en tiempo real
   useEffect(() => {
-    const unsubscribe = subscribeToQueue(roomCode, (fetchedSongs) => {
+    const unsubQueue = subscribeToQueue(roomCode, (fetchedSongs) => {
       setSongs(fetchedSongs);
     });
-    return () => unsubscribe();
+    const unsubRoom = subscribeToRoom(roomCode, (roomData) => {
+      if (roomData?.tipoSala) {
+        setTipoSala(roomData.tipoSala);
+      }
+    });
+    return () => {
+      unsubQueue();
+      unsubRoom();
+    };
   }, [roomCode]);
 
   // Canción reproduciendo actualmente (si existe)
@@ -166,7 +176,9 @@ export const HostView: React.FC<HostViewProps> = ({ roomCode, onLeaveRoom }) => 
               <div className="flex items-center space-x-2">
                 <span className="text-[10px] sm:text-xs font-semibold uppercase tracking-wider text-purple-400">Anfitrión</span>
                 <span className="text-slate-600">&bull;</span>
-                <span className="text-[10px] sm:text-xs text-slate-400">Sala en Vivo</span>
+                <span className="text-[10px] sm:text-xs font-medium px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                  {tipoSala === 'sincronizada' ? 'Sala Sincronizada' : 'Rockola Tradicional'}
+                </span>
               </div>
               <h1 className="text-lg sm:text-xl font-bold text-slate-100 truncate">Rockola Team</h1>
             </div>

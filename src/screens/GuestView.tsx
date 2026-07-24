@@ -14,8 +14,9 @@ import {
   Radio,
   RotateCcw
 } from 'lucide-react';
-import type { Song } from '../types';
-import { subscribeToQueue, addSongToQueue, voteSong, reinsertSongToQueue } from '../services/firebase';
+import YouTube from 'react-youtube';
+import type { Song, RoomTipo } from '../types';
+import { subscribeToQueue, subscribeToRoom, addSongToQueue, voteSong, reinsertSongToQueue } from '../services/firebase';
 import { searchYouTube, type YouTubeSearchResult } from '../services/youtube';
 
 interface GuestViewProps {
@@ -45,6 +46,7 @@ export function extractYouTubeId(urlOrId: string): string {
 
 export const GuestView: React.FC<GuestViewProps> = ({ roomCode, userName, onLeaveRoom }) => {
   const [songs, setSongs] = useState<Song[]>([]);
+  const [tipoSala, setTipoSala] = useState<RoomTipo>('tradicional');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<YouTubeSearchResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -53,12 +55,20 @@ export const GuestView: React.FC<GuestViewProps> = ({ roomCode, userName, onLeav
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Suscripción a la cola de la sala en tiempo real
+  // Suscripción a la sala y cola en tiempo real
   useEffect(() => {
-    const unsubscribe = subscribeToQueue(roomCode, (fetchedSongs) => {
+    const unsubQueue = subscribeToQueue(roomCode, (fetchedSongs) => {
       setSongs(fetchedSongs);
     });
-    return () => unsubscribe();
+    const unsubRoom = subscribeToRoom(roomCode, (roomData) => {
+      if (roomData?.tipoSala) {
+        setTipoSala(roomData.tipoSala);
+      }
+    });
+    return () => {
+      unsubQueue();
+      unsubRoom();
+    };
   }, [roomCode]);
 
   const currentSong = useMemo(() => {
@@ -213,6 +223,10 @@ export const GuestView: React.FC<GuestViewProps> = ({ roomCode, userName, onLeav
                 </span>
                 <span className="text-slate-600">&bull;</span>
                 <span className="text-[10px] sm:text-xs text-slate-400 shrink-0">Sala <span className="font-mono text-cyan-300 font-bold">{roomCode}</span></span>
+                <span className="text-slate-600">&bull;</span>
+                <span className="text-[10px] sm:text-xs font-medium px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 shrink-0">
+                  {tipoSala === 'sincronizada' ? 'Sala Sincronizada' : 'Rockola Tradicional'}
+                </span>
               </div>
               <h1 className="text-base sm:text-lg font-bold text-slate-100 truncate">Rockola Team</h1>
             </div>
@@ -333,25 +347,48 @@ export const GuestView: React.FC<GuestViewProps> = ({ roomCode, userName, onLeav
           )}
         </div>
 
-        {/* Live Song Playing Indicator Banner */}
+        {/* Live Song Playing Indicator Banner & Synced Player */}
         {currentSong && (
-          <div className="bg-gradient-to-r from-purple-950/50 via-slate-900 to-pink-950/50 border border-purple-500/40 rounded-2xl p-3.5 sm:p-4 flex items-center space-x-3 sm:space-x-4 shadow-xl min-w-0 w-full">
-            <div className="p-2.5 sm:p-3 bg-purple-500/20 text-purple-300 rounded-xl shrink-0 flex items-center justify-center relative">
-              <Radio className="w-5 h-5 sm:w-6 sm:h-6 text-purple-400 animate-pulse" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center space-x-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-purple-400 bg-purple-500/20 px-2 py-0.5 rounded-full animate-pulse border border-purple-500/30">
-                  SONANDO EN VIVO
-                </span>
+          <div className="bg-gradient-to-r from-purple-950/50 via-slate-900 to-pink-950/50 border border-purple-500/40 rounded-2xl p-3.5 sm:p-4 space-y-3 shadow-xl min-w-0 w-full">
+            <div className="flex items-center space-x-3 sm:space-x-4">
+              <div className="p-2.5 sm:p-3 bg-purple-500/20 text-purple-300 rounded-xl shrink-0 flex items-center justify-center relative">
+                <Radio className="w-5 h-5 sm:w-6 sm:h-6 text-purple-400 animate-pulse" />
               </div>
-              <h3 className="text-sm sm:text-base font-bold text-slate-100 truncate mt-1">{currentSong.titulo}</h3>
-              <p className="text-xs text-slate-400 flex items-center space-x-2 mt-0.5 truncate">
-                <span className="text-cyan-300 truncate">Sugirió: {currentSong.solicitado_por || 'Invitado'}</span>
-                <span className="shrink-0">&bull;</span>
-                <span className="text-pink-400 font-semibold shrink-0">{currentSong.votos || 0} votos</span>
-              </p>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center space-x-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-purple-400 bg-purple-500/20 px-2 py-0.5 rounded-full animate-pulse border border-purple-500/30">
+                    SONANDO EN VIVO
+                  </span>
+                  {tipoSala === 'sincronizada' && (
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-pink-300 bg-pink-500/20 px-2 py-0.5 rounded-full border border-pink-500/30">
+                      AUDIO SINCRONIZADO
+                    </span>
+                  )}
+                </div>
+                <h3 className="text-sm sm:text-base font-bold text-slate-100 truncate mt-1">{currentSong.titulo}</h3>
+                <p className="text-xs text-slate-400 flex items-center space-x-2 mt-0.5 truncate">
+                  <span className="text-cyan-300 truncate">Sugirió: {currentSong.solicitado_por || 'Invitado'}</span>
+                  <span className="shrink-0">&bull;</span>
+                  <span className="text-pink-400 font-semibold shrink-0">{currentSong.votos || 0} votos</span>
+                </p>
+              </div>
             </div>
+
+            {/* If Synced Room, mount YouTube player for synchronized audio */}
+            {tipoSala === 'sincronizada' && (
+              <div className="w-full aspect-video max-h-48 rounded-xl overflow-hidden bg-black border border-purple-500/30">
+                <YouTube
+                  videoId={currentSong.id_cancion}
+                  opts={{
+                    height: '100%',
+                    width: '100%',
+                    playerVars: { autoplay: 1, controls: 1 }
+                  }}
+                  className="w-full h-full"
+                  iframeClassName="w-full h-full"
+                />
+              </div>
+            )}
           </div>
         )}
 
