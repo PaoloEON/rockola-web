@@ -130,6 +130,42 @@ export async function updateSongPriority(roomCode: string, songId: string, newOr
 }
 
 /**
+ * Reinserta una canción del historial de vuelta a la cola de pendientes
+ */
+export async function reinsertSongToQueue(roomCode: string, songId: string): Promise<void> {
+  const formattedCode = roomCode.toUpperCase();
+  const songRef = ref(db, `rooms/${formattedCode}/songs/${songId}`);
+  await update(songRef, {
+    estado: 'pendiente',
+    timestamp: Date.now(),
+    votos: 0,
+    orden: 0
+  });
+}
+
+/**
+ * Retrocede a la canción anterior del historial haciéndola activa,
+ * y coloca la canción actualmente en reproducción (si existe) de vuelta en pendientes.
+ */
+export async function playPreviousSong(
+  roomCode: string,
+  currentSongId?: string,
+  previousSongId?: string
+): Promise<void> {
+  if (!previousSongId) return;
+  const formattedCode = roomCode.toUpperCase();
+  const updates: Record<string, any> = {};
+
+  if (currentSongId) {
+    updates[`rooms/${formattedCode}/songs/${currentSongId}/estado`] = 'pendiente';
+  }
+  updates[`rooms/${formattedCode}/songs/${previousSongId}/estado`] = 'reproduciendo';
+
+  await update(ref(db), updates);
+}
+
+
+/**
  * Suscribe un callback a los cambios en la cola de canciones de una sala en tiempo real.
  * Ordena automáticamente la cola por votos (descendente) y luego por orden/timestamp.
  */

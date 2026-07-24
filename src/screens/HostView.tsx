@@ -17,14 +17,18 @@ import {
   User,
   ThumbsUp,
   Video,
-  Headphones
+  Headphones,
+  SkipBack,
+  RotateCcw
 } from 'lucide-react';
 import type { Song } from '../types';
 import {
   subscribeToQueue,
   updateSongStatus,
   removeSongFromQueue,
-  updateSongPriority
+  updateSongPriority,
+  reinsertSongToQueue,
+  playPreviousSong
 } from '../services/firebase';
 
 interface HostViewProps {
@@ -90,6 +94,21 @@ export const HostView: React.FC<HostViewProps> = ({ roomCode, onLeaveRoom }) => 
     if (currentSong && currentSong.id) {
       await updateSongStatus(roomCode, currentSong.id, 'reproducida');
     }
+  };
+
+  // Retroceder a la canción anterior en el historial
+  const handlePreviousSong = async () => {
+    if (playedSongs.length === 0) return;
+    const lastPlayedSong = playedSongs[playedSongs.length - 1];
+    if (lastPlayedSong && lastPlayedSong.id) {
+      await playPreviousSong(roomCode, currentSong?.id, lastPlayedSong.id);
+    }
+  };
+
+  // Reinsertar canción del historial a la cola pendiente
+  const handleReinsertSong = async (songId?: string) => {
+    if (!songId) return;
+    await reinsertSongToQueue(roomCode, songId);
   };
 
   // Play / Pausa interactivo
@@ -315,6 +334,16 @@ export const HostView: React.FC<HostViewProps> = ({ roomCode, onLeaveRoom }) => 
                   {/* Playback Control Buttons */}
                   <div className="flex items-center space-x-2 shrink-0 w-full sm:w-auto justify-end">
                     <button
+                      onClick={handlePreviousSong}
+                      disabled={playedSongs.length === 0}
+                      className="flex-1 sm:flex-initial min-h-[48px] px-3.5 py-3 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-200 border border-slate-700 rounded-xl transition-all active:scale-95 cursor-pointer flex items-center justify-center space-x-1.5 touch-manipulation"
+                      title={playedSongs.length > 0 ? 'Canción Anterior' : 'Sin historial previo'}
+                    >
+                      <SkipBack className="w-5 h-5 shrink-0" />
+                      <span className="text-xs font-semibold">Anterior</span>
+                    </button>
+
+                    <button
                       onClick={togglePlayPause}
                       className="flex-1 sm:flex-initial min-h-[48px] min-w-[48px] px-4 py-3 bg-purple-600 hover:bg-purple-500 text-white rounded-xl shadow-lg shadow-purple-600/30 flex items-center justify-center transition-all active:scale-95 cursor-pointer touch-manipulation"
                       title={isPlaying ? 'Pausar' : 'Reproducir'}
@@ -419,11 +448,25 @@ export const HostView: React.FC<HostViewProps> = ({ roomCode, onLeaveRoom }) => 
                 <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0" />
                 <span>Historial ({playedSongs.length})</span>
               </div>
-              <div className="space-y-2 max-h-36 overflow-y-auto">
+              <div className="space-y-2 max-h-48 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-slate-800">
                 {playedSongs.map((song, idx) => (
-                  <div key={song.id || idx} className="text-xs text-slate-500 truncate flex items-center justify-between gap-2">
-                    <span className="line-through truncate">{song.titulo}</span>
-                    <span className="text-[10px] text-slate-600 shrink-0">Por {song.solicitado_por}</span>
+                  <div
+                    key={song.id || idx}
+                    className="p-2 sm:p-2.5 bg-slate-950/60 hover:bg-slate-950 border border-slate-800/80 rounded-xl flex items-center justify-between gap-2 transition-colors min-w-0"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-medium text-slate-300 line-through truncate">{song.titulo}</p>
+                      <p className="text-[10px] text-slate-500 truncate mt-0.5">Por {song.solicitado_por || 'Invitado'}</p>
+                    </div>
+
+                    <button
+                      onClick={() => handleReinsertSong(song.id)}
+                      className="min-h-[34px] px-2.5 py-1.5 bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 hover:text-purple-200 border border-purple-500/30 rounded-lg transition-all text-xs font-semibold flex items-center space-x-1.5 shrink-0 cursor-pointer touch-manipulation"
+                      title="Volver a agregar a la cola"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Reagregar</span>
+                    </button>
                   </div>
                 ))}
               </div>

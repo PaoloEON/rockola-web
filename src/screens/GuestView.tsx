@@ -11,10 +11,11 @@ import {
   ThumbsUp,
   ThumbsDown,
   User,
-  Radio
+  Radio,
+  RotateCcw
 } from 'lucide-react';
 import type { Song } from '../types';
-import { subscribeToQueue, addSongToQueue, voteSong } from '../services/firebase';
+import { subscribeToQueue, addSongToQueue, voteSong, reinsertSongToQueue } from '../services/firebase';
 import { searchYouTube, type YouTubeSearchResult } from '../services/youtube';
 
 interface GuestViewProps {
@@ -180,6 +181,19 @@ export const GuestView: React.FC<GuestViewProps> = ({ roomCode, userName, onLeav
       await voteSong(roomCode, songId, delta);
     } catch (err) {
       console.error('Error al registrar voto:', err);
+    }
+  };
+
+  // Reinsertar canción del historial a la cola de pendientes
+  const handleReinsertSong = async (songId?: string) => {
+    if (!songId) return;
+    try {
+      await reinsertSongToQueue(roomCode, songId);
+      setSuccessMsg('Canción reinsertada en la cola');
+      setTimeout(() => setSuccessMsg(null), 3000);
+    } catch (err) {
+      console.error('Error al reinsertar canción:', err);
+      setErrorMsg('Error al reinsertar la canción a la cola.');
     }
   };
 
@@ -429,17 +443,31 @@ export const GuestView: React.FC<GuestViewProps> = ({ roomCode, userName, onLeav
         {/* History Section */}
         {playedSongs.length > 0 && (
           <div className="bg-slate-900/40 border border-slate-800/60 rounded-2xl p-3.5 sm:p-4 w-full">
-            <div className="text-[11px] sm:text-xs font-semibold text-slate-500 mb-2 uppercase tracking-wider">
+            <div className="text-[11px] sm:text-xs font-semibold text-slate-500 mb-2.5 uppercase tracking-wider">
               Historial de reproducciones ({playedSongs.length})
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-2 max-h-48 overflow-y-auto pr-1 scrollbar-thin scrollbar-thumb-slate-800">
               {playedSongs.map((song, idx) => (
-                <div key={song.id || idx} className="text-xs text-slate-500 truncate flex items-center justify-between gap-2">
+                <div
+                  key={song.id || idx}
+                  className="p-2 sm:p-2.5 bg-slate-950/60 hover:bg-slate-950 border border-slate-800/80 rounded-xl flex items-center justify-between gap-2 transition-colors min-w-0"
+                >
                   <div className="flex items-center space-x-2 min-w-0 flex-1">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-slate-600 shrink-0" />
-                    <span className="line-through truncate">{song.titulo}</span>
+                    <CheckCircle2 className="w-4 h-4 text-slate-600 shrink-0" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-medium text-slate-300 line-through truncate">{song.titulo}</p>
+                      <p className="text-[10px] text-slate-500 truncate mt-0.5">Por {song.solicitado_por || 'Invitado'}</p>
+                    </div>
                   </div>
-                  <span className="text-[10px] text-slate-600 shrink-0">Por {song.solicitado_por}</span>
+
+                  <button
+                    onClick={() => handleReinsertSong(song.id)}
+                    className="min-h-[34px] px-2.5 py-1.5 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 hover:text-cyan-200 border border-cyan-500/30 rounded-lg transition-all text-xs font-semibold flex items-center space-x-1.5 shrink-0 cursor-pointer touch-manipulation"
+                    title="Volver a agregar a la cola"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>Reagregar</span>
+                  </button>
                 </div>
               ))}
             </div>
